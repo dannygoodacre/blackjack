@@ -5,8 +5,7 @@ namespace Blackjack.Application;
 
 public interface IEventStateUnit : IStateUnit
 {
-    public Task<TAggregate?> AggregateStreamAsync<TAggregate>(Guid streamId, CancellationToken cancellationToken = default)
-        where TAggregate : class;
+    Task<IReadOnlyList<IDomainEvent>> FetchStreamAsync(Guid streamId, CancellationToken cancellationToken = default);
 
     void Append(Guid streamId, IDomainEvent @event);
 

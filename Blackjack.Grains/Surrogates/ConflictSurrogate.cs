@@ -1,15 +1,11 @@
-using DannyGoodacre.Primitives;
+using DannyGoodacre.Results;
 using Orleans.Serialization.Cloning;
 
 namespace Blackjack.Grains.Surrogates;
 
 [GenerateSerializer]
 [Alias("Blackjack.Grains.Surrogates.ConflictSurrogate")]
-public readonly struct ConflictSurrogate(string message)
-{
-    [Id(0)]
-    public string Message { get; } = message;
-}
+public readonly record struct ConflictSurrogate([property: Id(0)] string Message);
 
 [RegisterConverter]
 public sealed class ConflictSurrogateConverter : IConverter<Conflict, ConflictSurrogate>
@@ -20,18 +16,11 @@ public sealed class ConflictSurrogateConverter : IConverter<Conflict, ConflictSu
 }
 
 [RegisterCopier]
-public sealed class ConflictCopier : IDeepCopier<Conflict>
-{
-    public Conflict DeepCopy(Conflict input, CopyContext context) => input;
-}
+public sealed class ConflictCopier : ShallowCopier<Conflict>;
 
 [GenerateSerializer]
-[Alias("Blackjack.Grains.ConflictSurrogate`1")]
-public readonly struct ConflictSurrogate<T>(string message)
-{
-    [Id(0)]
-    public string Message { get; } = message;
-}
+[Alias("Blackjack.Grains.Surrogates.ConflictSurrogate`1")]
+public readonly record struct ConflictSurrogate<T>([property: Id(0)] string Message);
 
 [RegisterConverter]
 public sealed class ConflictSurrogateConverter<T> : IConverter<Conflict<T>, ConflictSurrogate<T>>
@@ -42,7 +31,4 @@ public sealed class ConflictSurrogateConverter<T> : IConverter<Conflict<T>, Conf
 }
 
 [RegisterCopier]
-public sealed class ConflictCopier<T> : IDeepCopier<Conflict<T>>
-{
-    public Conflict<T> DeepCopy(Conflict<T> input, CopyContext context) => input;
-}
+public sealed class ConflictCopier<T> : ShallowCopier<Conflict<T>>;

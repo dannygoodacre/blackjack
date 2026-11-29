@@ -1,4 +1,4 @@
-using DannyGoodacre.Primitives;
+using DannyGoodacre.Results;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 
@@ -12,11 +12,11 @@ internal static class ValidationStateExtensions
         {
             ModelStateDictionary modelState = new();
 
-            foreach ((string key, List<string> value) in state.Errors)
+            foreach (var (key, value) in state.Errors)
             {
-                foreach (string error in value)
+                foreach (var error in value)
                 {
-                    modelState.AddModelError(key, error);
+                    modelState.AddModelError(key, error.Message);
                 }
             }
 
@@ -33,7 +33,7 @@ internal static class ValidationStateExtensions
                 return true;
             }
 
-            state.AddError(name, "Must not be empty.");
+            state.AddError(name, new ValidationError("Must not be empty.", "Required"));
 
             return false;
         }
@@ -45,7 +45,7 @@ internal static class ValidationStateExtensions
                 return true;
             }
 
-            state.AddError(name, "Must not be null, empty, or whitespace.");
+            state.AddError(name, new ValidationError("Must not be null, empty, or whitespace.", "Required"));
 
             return false;
         }

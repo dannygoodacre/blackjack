@@ -1,11 +1,11 @@
-using DannyGoodacre.Primitives;
+using DannyGoodacre.Results;
 using Orleans.Serialization.Cloning;
 
 namespace Blackjack.Grains.Surrogates;
 
 [GenerateSerializer]
 [Alias("Blackjack.Grains.Surrogates.NotFoundSurrogate")]
-public readonly struct NotFoundSurrogate;
+public readonly record struct NotFoundSurrogate;
 
 [RegisterConverter]
 public sealed class NotFoundSurrogateConverter : IConverter<NotFound, NotFoundSurrogate>
@@ -16,14 +16,11 @@ public sealed class NotFoundSurrogateConverter : IConverter<NotFound, NotFoundSu
 }
 
 [RegisterCopier]
-public sealed class NotFoundCopier : IDeepCopier<NotFound>
-{
-    public NotFound DeepCopy(NotFound input, CopyContext context) => input;
-}
+public sealed class NotFoundCopier : ShallowCopier<NotFound>;
 
 [GenerateSerializer]
-[Alias("Blackjack.Grains.NotFoundSurrogate`1")]
-public readonly struct NotFoundSurrogate<T>;
+[Alias("Blackjack.Grains.Surrogates.NotFoundSurrogate`1")]
+public readonly record struct NotFoundSurrogate<T>;
 
 [RegisterConverter]
 public sealed class NotFoundSurrogateConverter<T> : IConverter<NotFound<T>, NotFoundSurrogate<T>>
@@ -34,7 +31,4 @@ public sealed class NotFoundSurrogateConverter<T> : IConverter<NotFound<T>, NotF
 }
 
 [RegisterCopier]
-public sealed class NotFoundCopier<T> : IDeepCopier<NotFound<T>>
-{
-    public NotFound<T> DeepCopy(NotFound<T> input, CopyContext context) => input;
-}
+public sealed class NotFoundCopier<T> : ShallowCopier<NotFound<T>>;

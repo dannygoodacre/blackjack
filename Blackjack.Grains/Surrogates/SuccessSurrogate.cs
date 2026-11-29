@@ -1,11 +1,11 @@
-using DannyGoodacre.Primitives;
+using DannyGoodacre.Results;
 using Orleans.Serialization.Cloning;
 
 namespace Blackjack.Grains.Surrogates;
 
 [GenerateSerializer]
 [Alias("Blackjack.Grains.Surrogates.SuccessSurrogate")]
-public readonly struct SuccessSurrogate;
+public readonly record struct SuccessSurrogate;
 
 [RegisterConverter]
 public sealed class SuccessSurrogateConverter : IConverter<Success, SuccessSurrogate>
@@ -16,18 +16,11 @@ public sealed class SuccessSurrogateConverter : IConverter<Success, SuccessSurro
 }
 
 [RegisterCopier]
-public sealed class SuccessCopier : IDeepCopier<Success>
-{
-    public Success DeepCopy(Success input, CopyContext context) => input;
-}
+public sealed class SuccessCopier : ShallowCopier<Success>;
 
 [GenerateSerializer]
-[Alias("Blackjack.Grains.SuccessSurrogate`1")]
-public readonly struct SuccessSurrogate<T>(T value)
-{
-    [Id(0)]
-    public T Value { get; } = value;
-}
+[Alias("Blackjack.Grains.Surrogates.SuccessSurrogate`1")]
+public readonly record struct SuccessSurrogate<T>([property: Id(0)] T Value);
 
 [RegisterConverter]
 public sealed class SuccessSurrogateConverter<T> : IConverter<Success<T>, SuccessSurrogate<T>>
@@ -37,13 +30,10 @@ public sealed class SuccessSurrogateConverter<T> : IConverter<Success<T>, Succes
     public SuccessSurrogate<T> ConvertToSurrogate(in Success<T> value) => new(value.Value);
 }
 
+// The wrapper is immutable but the value may not be, so copy the value.
 [RegisterCopier]
 public sealed class SuccessCopier<T> : IDeepCopier<Success<T>>
 {
-    public Success<T> DeepCopy(Success<T> input, CopyContext context)
-    {
-        T copiedValue = context.DeepCopy(input.Value)!;
-
-        return new Success<T>(copiedValue);
-    }
+    public Success<T>? DeepCopy(Success<T>? input, CopyContext context)
+        => input is null ? null : new(context.DeepCopy(input.Value)!);
 }

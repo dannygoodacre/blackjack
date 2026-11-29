@@ -1,32 +1,55 @@
 using System.Reflection;
-using DannyGoodacre.Primitives;
+using DannyGoodacre.Results;
 using Microsoft.Extensions.Logging;
 
 namespace Blackjack.Grains.Filters;
 
 public sealed partial class GrainExceptionFilter(ILogger<GrainExceptionFilter> logger) : IIncomingGrainCallFilter
 {
-
     public async Task Invoke(IIncomingGrainCallContext context)
     {
         try
         {
             await context.Invoke();
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (ResultType(context) is { } resultType)
         {
             LogGrainCallMethodCanceled(context.ImplementationMethod);
 
-            context.Result = new Canceled();
+            context.Result = CreateResult(resultType, typeof(Canceled), typeof(Canceled<>));
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ResultType(context) is { } resultType)
         {
-            logger.LogError(ex, "Grain call '{Method}' threw an unhandled exception.", context.ImplementationMethod);
+            LogGrainCallMethodFailed(ex, context.ImplementationMethod);
 
-            context.Result = new InternalError(ex.Message);
+            context.Result = CreateResult(resultType, typeof(InternalError), typeof(InternalError<>), new Error(ex.Message));
         }
     }
 
-    [LoggerMessage(LogLevel.Information, "Grain call '{Method}', was canceled.")]
+    // Returns IResult or IResult<T> for methods declared as Task<IResult> / Task<IResult<T>>, otherwise null so
+    // everything else (including Orleans' own calls) keeps normal exception behaviour.
+    private static Type? ResultType(IIncomingGrainCallContext context)
+    {
+        var returnType = context.InterfaceMethod?.ReturnType;
+
+        if (returnType is not { IsGenericType: true } || returnType.GetGenericTypeDefinition() != typeof(Task<>))
+        {
+            return null;
+        }
+
+        var resultType = returnType.GetGenericArguments()[0];
+
+        return resultType == typeof(IResult) || (resultType.IsGenericType && resultType.GetGenericTypeDefinition() == typeof(IResult<>))
+            ? resultType
+            : null;
+    }
+
+    private static object CreateResult(Type resultType, Type type, Type genericType, params object[] args)
+        => Activator.CreateInstance(resultType == typeof(IResult) ? type : genericType.MakeGenericType(resultType.GetGenericArguments()), args)!;
+
+    [LoggerMessage(LogLevel.Information, "Grain call '{Method}' was canceled.")]
     partial void LogGrainCallMethodCanceled(MethodInfo method);
+
+    [LoggerMessage(LogLevel.Error, "Grain call '{Method}' threw an unhandled exception.")]
+    partial void LogGrainCallMethodFailed(Exception exception, MethodInfo method);
 }

@@ -1,15 +1,29 @@
-using DannyGoodacre.Primitives;
+using DannyGoodacre.Results;
 using Orleans.Serialization.Cloning;
 
 namespace Blackjack.Grains.Surrogates;
 
 [GenerateSerializer]
-[Alias("Blackjack.Grains.Surrogates.InternalErrorSurrogate")]
-public readonly struct InternalErrorSurrogate(Error error)
+[Alias("Blackjack.Grains.Surrogates.ErrorSurrogate")]
+public readonly record struct ErrorSurrogate(
+    [property: Id(0)] string Message,
+    [property: Id(1)] string Code,
+    [property: Id(2)] Exception? Exception);
+
+[RegisterConverter]
+public sealed class ErrorSurrogateConverter : IConverter<Error, ErrorSurrogate>
 {
-    [Id(0)]
-    public Error Error { get; } = error;
+    public Error ConvertFromSurrogate(in ErrorSurrogate surrogate) => new(surrogate.Message, surrogate.Code, surrogate.Exception!);
+
+    public ErrorSurrogate ConvertToSurrogate(in Error value) => new(value.Message, value.Code, value.Exception);
 }
+
+[RegisterCopier]
+public sealed class ErrorCopier : ShallowCopier<Error>;
+
+[GenerateSerializer]
+[Alias("Blackjack.Grains.Surrogates.InternalErrorSurrogate")]
+public readonly record struct InternalErrorSurrogate([property: Id(0)] Error Error);
 
 [RegisterConverter]
 public sealed class InternalErrorSurrogateConverter : IConverter<InternalError, InternalErrorSurrogate>
@@ -20,18 +34,11 @@ public sealed class InternalErrorSurrogateConverter : IConverter<InternalError, 
 }
 
 [RegisterCopier]
-public sealed class InternalErrorCopier : IDeepCopier<InternalError>
-{
-    public InternalError DeepCopy(InternalError input, CopyContext context) => input;
-}
+public sealed class InternalErrorCopier : ShallowCopier<InternalError>;
 
 [GenerateSerializer]
-[Alias("Blackjack.Grains.InternalErrorSurrogate`1")]
-public readonly struct InternalErrorSurrogate<T>(Error error)
-{
-    [Id(0)]
-    public Error Error { get; } = error;
-}
+[Alias("Blackjack.Grains.Surrogates.InternalErrorSurrogate`1")]
+public readonly record struct InternalErrorSurrogate<T>([property: Id(0)] Error Error);
 
 [RegisterConverter]
 public sealed class InternalErrorSurrogateConverter<T> : IConverter<InternalError<T>, InternalErrorSurrogate<T>>
@@ -42,7 +49,4 @@ public sealed class InternalErrorSurrogateConverter<T> : IConverter<InternalErro
 }
 
 [RegisterCopier]
-public sealed class InternalErrorCopier<T> : IDeepCopier<InternalError<T>>
-{
-    public InternalError<T> DeepCopy(InternalError<T> input, CopyContext context) => input;
-}
+public sealed class InternalErrorCopier<T> : ShallowCopier<InternalError<T>>;

@@ -1,11 +1,11 @@
-using DannyGoodacre.Primitives;
+using DannyGoodacre.Results;
 using Orleans.Serialization.Cloning;
 
 namespace Blackjack.Grains.Surrogates;
 
 [GenerateSerializer]
 [Alias("Blackjack.Grains.Surrogates.CanceledSurrogate")]
-public readonly struct CanceledSurrogate;
+public readonly record struct CanceledSurrogate;
 
 [RegisterConverter]
 public sealed class CanceledSurrogateConverter : IConverter<Canceled, CanceledSurrogate>
@@ -16,14 +16,11 @@ public sealed class CanceledSurrogateConverter : IConverter<Canceled, CanceledSu
 }
 
 [RegisterCopier]
-public sealed class CanceledCopier : IDeepCopier<Canceled>
-{
-    public Canceled DeepCopy(Canceled input, CopyContext context) => input;
-}
+public sealed class CanceledCopier : ShallowCopier<Canceled>;
 
 [GenerateSerializer]
 [Alias("Blackjack.Grains.Surrogates.CanceledSurrogate`1")]
-public readonly struct CanceledSurrogate<T>;
+public readonly record struct CanceledSurrogate<T>;
 
 [RegisterConverter]
 public sealed class CanceledSurrogateConverter<T> : IConverter<Canceled<T>, CanceledSurrogate<T>>
@@ -34,7 +31,4 @@ public sealed class CanceledSurrogateConverter<T> : IConverter<Canceled<T>, Canc
 }
 
 [RegisterCopier]
-public sealed class CanceledCopier<T> : IDeepCopier<Canceled<T>>
-{
-    public Canceled<T> DeepCopy(Canceled<T> input, CopyContext context) => input;
-}
+public sealed class CanceledCopier<T> : ShallowCopier<Canceled<T>>;

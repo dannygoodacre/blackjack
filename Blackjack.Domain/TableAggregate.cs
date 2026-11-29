@@ -1,4 +1,4 @@
-using DannyGoodacre.Primitives;
+using DannyGoodacre.Results;
 
 namespace Blackjack.Domain;
 
@@ -8,7 +8,9 @@ public sealed class TableAggregate(Guid id)
 
     private Guid Id { get; } = id;
 
-    private string? Name { get; set; }
+    public string? Name { get; private set; }
+
+    public IReadOnlyList<Player> Players => _players;
 
     private readonly List<Card> _shoe = [];
 
@@ -23,6 +25,18 @@ public sealed class TableAggregate(Guid id)
         aggregate.Apply(@event);
 
         return (aggregate, @event);
+    }
+
+    public static TableAggregate Rehydrate(Guid id, IEnumerable<IDomainEvent> events)
+    {
+        var aggregate = new TableAggregate(id);
+
+        foreach (var @event in events)
+        {
+            aggregate.Apply(@event);
+        }
+
+        return aggregate;
     }
 
     // public IResult<List<IDomainEvent>> CreateShoe(int numberOfDecks, int randomSeed)
@@ -75,6 +89,17 @@ public sealed class TableAggregate(Guid id)
         Apply(@event);
 
         return new Success<List<IDomainEvent>>([@event]);
+    }
+
+    // Throwing on unknown events stops a table loading with silently missing state.
+    private void Apply(IDomainEvent @event)
+    {
+        switch (@event)
+        {
+            case TableCreatedEvent e: Apply(e); break;
+            case PlayerAddedEvent e: Apply(e); break;
+            default: throw new InvalidOperationException($"Table '{Id}' cannot apply event '{@event.GetType().Name}'.");
+        }
     }
 
     private void Apply(TableCreatedEvent @event) => Name = @event.Name;

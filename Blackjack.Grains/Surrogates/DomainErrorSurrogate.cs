@@ -1,15 +1,11 @@
-using DannyGoodacre.Primitives;
+using DannyGoodacre.Results;
 using Orleans.Serialization.Cloning;
 
 namespace Blackjack.Grains.Surrogates;
 
 [GenerateSerializer]
 [Alias("Blackjack.Grains.Surrogates.DomainErrorSurrogate")]
-public readonly struct DomainErrorSurrogate(string message)
-{
-    [Id(0)]
-    public string Message { get; } = message;
-}
+public readonly record struct DomainErrorSurrogate([property: Id(0)] string Message);
 
 [RegisterConverter]
 public sealed class DomainErrorSurrogateConverter : IConverter<DomainError, DomainErrorSurrogate>
@@ -20,18 +16,11 @@ public sealed class DomainErrorSurrogateConverter : IConverter<DomainError, Doma
 }
 
 [RegisterCopier]
-public sealed class DomainErrorCopier : IDeepCopier<DomainError>
-{
-    public DomainError DeepCopy(DomainError input, CopyContext context) => input;
-}
+public sealed class DomainErrorCopier : ShallowCopier<DomainError>;
 
 [GenerateSerializer]
-[Alias("Blackjack.Grains.DomainErrorSurrogate`1")]
-public readonly struct DomainErrorSurrogate<T>(string message)
-{
-    [Id(0)]
-    public string Message { get; } = message;
-}
+[Alias("Blackjack.Grains.Surrogates.DomainErrorSurrogate`1")]
+public readonly record struct DomainErrorSurrogate<T>([property: Id(0)] string Message);
 
 [RegisterConverter]
 public sealed class DomainErrorSurrogateConverter<T> : IConverter<DomainError<T>, DomainErrorSurrogate<T>>
@@ -42,7 +31,4 @@ public sealed class DomainErrorSurrogateConverter<T> : IConverter<DomainError<T>
 }
 
 [RegisterCopier]
-public sealed class DomainErrorCopier<T> : IDeepCopier<DomainError<T>>
-{
-    public DomainError<T> DeepCopy(DomainError<T> input, CopyContext context) => input;
-}
+public sealed class DomainErrorCopier<T> : ShallowCopier<DomainError<T>>;

@@ -1,4 +1,4 @@
-using DannyGoodacre.Primitives;
+using DannyGoodacre.Results;
 
 namespace Blackjack.Web;
 
@@ -13,7 +13,7 @@ internal static class ValidationStateExtensions
                 return true;
             }
 
-            state.AddError(name, "Must not be empty.");
+            state.AddError(name, new ValidationError("Must not be empty.", "Required"));
 
             return false;
         }
@@ -25,7 +25,7 @@ internal static class ValidationStateExtensions
                 return true;
             }
 
-            state.AddError(name, "Must not be null, empty, or whitespace.");
+            state.AddError(name, new ValidationError("Must not be null, empty, or whitespace.", "Required"));
 
             return false;
         }
