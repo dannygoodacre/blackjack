@@ -14,7 +14,7 @@ public readonly record struct PlayerName
 
     public static IResult<PlayerName> Create(string? name)
     {
-        var state = new ValidationState();
+        ValidationState state = new ValidationState();
 
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -23,7 +23,7 @@ public readonly record struct PlayerName
             return new Invalid<PlayerName>(state);
         }
 
-        var trimmedName = name.Trim();
+        string trimmedName = name.Trim();
 
         // ReSharper disable once InvertIf
         if (trimmedName.Length is < MinLength or > MaxLength)

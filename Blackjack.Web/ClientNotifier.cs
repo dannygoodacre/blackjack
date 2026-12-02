@@ -13,9 +13,9 @@ public sealed class ClientNotifier : IClientNotifier
 
     public Task PublishTableAsync(TableView view)
     {
-        if (_subscribers.TryGetValue(view.TableId, out var channels))
+        if (_subscribers.TryGetValue(view.TableId, out ConcurrentDictionary<Channel<TableView>, byte>? channels))
         {
-            foreach (var channel in channels.Keys)
+            foreach (Channel<TableView> channel in channels.Keys)
             {
                 channel.Writer.TryWrite(view);
             }
@@ -33,15 +33,17 @@ public sealed class ClientNotifier : IClientNotifier
         Func<CancellationToken, Task<TableView?>> getCurrentView,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        var channel = Channel.CreateUnbounded<TableView>();
+        ConcurrentDictionary<Channel<TableView>, byte> channels = _subscribers.GetOrAdd(
+            tableId,
+            _ => new ConcurrentDictionary<Channel<TableView>, byte>());
 
-        var channels = _subscribers.GetOrAdd(tableId, _ => new());
+        Channel<TableView> channel = Channel.CreateUnbounded<TableView>();
 
         channels.TryAdd(channel, 0);
 
         try
         {
-            var current = await getCurrentView(cancellationToken);
+            TableView? current = await getCurrentView(cancellationToken);
 
             if (current is null)
             {
@@ -50,14 +52,16 @@ public sealed class ClientNotifier : IClientNotifier
 
             yield return ToItem(current);
 
-            await foreach (var view in channel.Reader.ReadAllAsync(cancellationToken))
+            await foreach (TableView view in channel.Reader.ReadAllAsync(cancellationToken))
             {
-                if (view.Version > current.Version)
+                if (view.Version <= current.Version)
                 {
-                    current = view;
-
-                    yield return ToItem(view);
+                    continue;
                 }
+
+                current = view;
+
+                yield return ToItem(view);
             }
         }
         finally

@@ -1,7 +1,7 @@
 using Blackjack.Domain;
 using DannyGoodacre.Cqrs;
 
-namespace Blackjack.Application;
+namespace Blackjack.Grain;
 
 public interface IEventStateUnit : IStateUnit
 {
@@ -9,7 +9,8 @@ public interface IEventStateUnit : IStateUnit
 
     void Append(Guid streamId, IDomainEvent @event);
 
-    void Append(Guid streamId, List<IDomainEvent> events);
+    /// <param name="expectedVersion">Stream version after appending; the save fails if another writer got there first.</param>
+    void Append(Guid streamId, long expectedVersion, List<IDomainEvent> events);
 
     void Start(Guid streamId, IDomainEvent @event);
 

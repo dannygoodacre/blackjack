@@ -30,14 +30,14 @@ public sealed partial class GrainExceptionFilter(ILogger<GrainExceptionFilter> l
     // everything else (including Orleans' own calls) keeps normal exception behaviour.
     private static Type? ResultType(IIncomingGrainCallContext context)
     {
-        var returnType = context.InterfaceMethod?.ReturnType;
+        Type? returnType = context.InterfaceMethod?.ReturnType;
 
         if (returnType is not { IsGenericType: true } || returnType.GetGenericTypeDefinition() != typeof(Task<>))
         {
             return null;
         }
 
-        var resultType = returnType.GetGenericArguments()[0];
+        Type resultType = returnType.GetGenericArguments()[0];
 
         return resultType == typeof(IResult) || (resultType.IsGenericType && resultType.GetGenericTypeDefinition() == typeof(IResult<>))
             ? resultType

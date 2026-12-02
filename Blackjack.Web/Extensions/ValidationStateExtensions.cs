@@ -12,9 +12,9 @@ internal static class ValidationStateExtensions
         {
             ModelStateDictionary modelState = new();
 
-            foreach (var (key, value) in state.Errors)
+            foreach ((string key, IReadOnlyList<ValidationError> value) in state.Errors)
             {
-                foreach (var error in value)
+                foreach (ValidationError error in value)
                 {
                     modelState.AddModelError(key, error.Message);
                 }
@@ -27,27 +27,15 @@ internal static class ValidationStateExtensions
             => new BadRequestObjectResult(state.ToValidationProblemDetails());
 
         public bool IsNonEmptyGuid(Guid value, string name)
-        {
-            if (value != Guid.Empty)
-            {
-                return true;
-            }
-
-            state.AddError(name, new ValidationError("Must not be empty.", "Required"));
-
-            return false;
-        }
+            => state.AddErrorIf(
+                value != Guid.Empty,
+                name,
+                new ValidationError("Must not be empty.", "Required"));
 
         public bool IsNotNullEmptyOrWhitespace(string? value, string name)
-        {
-            if (!string.IsNullOrWhiteSpace(value))
-            {
-                return true;
-            }
-
-            state.AddError(name, new ValidationError("Must not be null, empty, or whitespace.", "Required"));
-
-            return false;
-        }
+            => state.AddErrorIf(
+                !string.IsNullOrWhiteSpace(value),
+                name,
+                new ValidationError("Must not be null, empty, or whitespace.", "Required"));
     }
 }

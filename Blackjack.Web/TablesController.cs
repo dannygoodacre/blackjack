@@ -5,6 +5,7 @@ using DannyGoodacre.Results;
 using Microsoft.AspNetCore.Mvc;
 
 using IHttpResult = Microsoft.AspNetCore.Http.IResult;
+using IResult = DannyGoodacre.Results.IResult;
 
 namespace Blackjack.Web;
 
@@ -15,7 +16,7 @@ public sealed class TablesController(IGrainFactory factory, ClientNotifier notif
     [HttpPost]
     public async Task<IActionResult> CreateTableAsync(CreateTableRequest request, CancellationToken cancellationToken = default)
     {
-        var state = new ValidationState();
+        ValidationState state = new ValidationState();
 
         state.IsNotNullEmptyOrWhitespace(request.Name, nameof(request.Name));
 
@@ -24,11 +25,11 @@ public sealed class TablesController(IGrainFactory factory, ClientNotifier notif
             return state.ToHttpResponse();
         }
 
-        var tableId = Guid.NewGuid();
+        Guid tableId = Guid.NewGuid();
 
-        var grain = factory.GetGrain<ITableGrain>(tableId);
+        ITableGrain grain = factory.GetGrain<ITableGrain>(tableId);
 
-        var result = await grain.CreateTableAsync(request.Name, cancellationToken);
+        IResult result = await grain.CreateTableAsync(request.Name);
 
         return result is Success
             ? Ok(new { tableId })
@@ -38,7 +39,7 @@ public sealed class TablesController(IGrainFactory factory, ClientNotifier notif
     [HttpPost("{tableId:guid}/players")]
     public async Task<IActionResult> AddPlayerAsync(Guid tableId, AddPlayerRequest request, CancellationToken cancellationToken = default)
     {
-        var state = new ValidationState();
+        ValidationState state = new ValidationState();
 
         state.IsNonEmptyGuid(tableId, nameof(tableId));
 
@@ -51,9 +52,9 @@ public sealed class TablesController(IGrainFactory factory, ClientNotifier notif
             return state.ToHttpResponse();
         }
 
-        var grain = factory.GetGrain<ITableGrain>(tableId);
+        ITableGrain grain = factory.GetGrain<ITableGrain>(tableId);
 
-        var result = await grain.AddPlayerAsync(request.PlayerId, request.Name, tableId, cancellationToken);
+        IResult result = await grain.AddPlayerAsync(request.PlayerId, request.Name);
 
         return result.ToHttpResponse();
     }
@@ -61,9 +62,9 @@ public sealed class TablesController(IGrainFactory factory, ClientNotifier notif
     [HttpGet("{tableId:guid}")]
     public async Task<IActionResult> GetTableAsync(Guid tableId, CancellationToken cancellationToken = default)
     {
-        var grain = factory.GetGrain<ITableGrain>(tableId);
+        ITableGrain grain = factory.GetGrain<ITableGrain>(tableId);
 
-        var result = await grain.GetTableAsync(cancellationToken);
+        IResult<TableView> result = await grain.GetTableAsync();
 
         return result.ToHttpResponse();
     }
@@ -72,10 +73,10 @@ public sealed class TablesController(IGrainFactory factory, ClientNotifier notif
     [Produces("text/event-stream")]
     public async Task<IHttpResult> EventsAsync(Guid tableId, CancellationToken cancellationToken)
     {
-        var grain = factory.GetGrain<ITableGrain>(tableId);
+        ITableGrain grain = factory.GetGrain<ITableGrain>(tableId);
 
         // Checked up front so an unknown table gets a 404 instead of an empty stream.
-        var result = await grain.GetTableAsync(cancellationToken);
+        IResult<TableView> result = await grain.GetTableAsync();
 
         if (result is not Success<TableView>)
         {
@@ -84,7 +85,7 @@ public sealed class TablesController(IGrainFactory factory, ClientNotifier notif
 
         return TypedResults.ServerSentEvents(notifier.StreamAsync(
             tableId,
-            async token => await grain.GetTableAsync(token) is Success<TableView>(var view) ? view : null,
+            async _ => await grain.GetTableAsync() is Success<TableView>(var view) ? view : null,
             cancellationToken));
     }
 }

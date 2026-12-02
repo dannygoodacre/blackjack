@@ -12,15 +12,15 @@ public sealed class TableAggregate(Guid id)
 
     public IReadOnlyList<Player> Players => _players;
 
-    private readonly List<Card> _shoe = [];
+    public List<Card> Shoe { get; private set; }= [];
 
     private readonly List<Player> _players = [];
 
     public static (TableAggregate aggregate, TableCreatedEvent @event) Create(Guid id, string name)
     {
-        var @event = new TableCreatedEvent(name);
+        TableCreatedEvent @event = new TableCreatedEvent(name);
 
-        var aggregate = new TableAggregate(id);
+        TableAggregate aggregate = new TableAggregate(id);
 
         aggregate.Apply(@event);
 
@@ -29,9 +29,9 @@ public sealed class TableAggregate(Guid id)
 
     public static TableAggregate Rehydrate(Guid id, IEnumerable<IDomainEvent> events)
     {
-        var aggregate = new TableAggregate(id);
+        TableAggregate aggregate = new TableAggregate(id);
 
-        foreach (var @event in events)
+        foreach (IDomainEvent @event in events)
         {
             aggregate.Apply(@event);
         }
@@ -39,45 +39,74 @@ public sealed class TableAggregate(Guid id)
         return aggregate;
     }
 
-    // public IResult<List<IDomainEvent>> CreateShoe(int numberOfDecks, int randomSeed)
-    // {
-    //     List<Card> deck = (
-    //         from rank in Enum.GetValues<Rank>()
-    //         from suit in Enum.GetValues<Suit>()
-    //         select new Card
-    //         {
-    //             Rank = rank,
-    //             Suit = suit
-    //         }).ToList();
-    //
-    //     for (int i = 0; i < numberOfDecks; i++)
-    //     {
-    //         foreach (Card card in deck)
-    //         {
-    //             _shoe.Add(card);
-    //         }
-    //     }
-    //
-    //     var random = new Random(randomSeed);
-    //
-    //     random.Shuffle(CollectionsMarshal.AsSpan(_shoe));
-    //
-    //     return Result.Success(new List<IDomainEvent>());
-    // }
+    public IResult<List<IDomainEvent>> CreateShoe(int numberOfDecks)
+    {
+        if (Shoe.Count > 0)
+        {
+            return DomainError("Shoe already created");
+        }
+
+        if (numberOfDecks <= 0)
+        {
+            return DomainError($"Number of decks must be greater than zero.");
+        }
+
+        List<Card> deck =
+        [
+            .. from rank in Enum.GetValues<Rank>()
+            from suit in Enum.GetValues<Suit>()
+            select new Card
+            {
+                Rank = rank,
+                Suit = suit
+            }
+        ];
+
+        List<Card> shoe = [];
+
+        for (int i = 0; i < numberOfDecks; i++)
+        {
+            shoe.AddRange(deck);
+        }
+
+        var @event = new ShoeCreatedEvent(shoe);
+
+        Apply(@event);
+
+        return Success(@event);
+    }
+
+    public IResult<List<IDomainEvent>> ShuffleShoe(Action<List<Card>> shuffle)
+    {
+        if (Shoe.Count == 0)
+        {
+            return DomainError("Shoe not created");
+        }
+
+        var shoe = Shoe.ToList();
+
+        shuffle(shoe);
+
+        var @event = new ShoeShuffledEvent(shoe);
+
+        Apply(@event);
+
+        return Success(@event);
+    }
 
     public IResult<List<IDomainEvent>> AddPlayer(Guid playerId, string name)
     {
         if (_players.Count == MaxPlayerCount)
         {
-            return new DomainError<List<IDomainEvent>>($"Table '{Id}' is full");
+            return DomainError($"Table '{Id}' is full");
         }
 
         if (_players.Any(x => x.Id == playerId))
         {
-            return Result<List<IDomainEvent>>.DomainError($"Player '{playerId}' is already at table '{Id}'");
+            return DomainError($"Player '{playerId}' is already at table '{Id}'");
         }
 
-        var result = PlayerName.Create(name);
+        IResult<PlayerName> result = PlayerName.Create(name);
 
         if (result is not Success<PlayerName>(var playerName))
         {
@@ -88,7 +117,7 @@ public sealed class TableAggregate(Guid id)
 
         Apply(@event);
 
-        return new Success<List<IDomainEvent>>([@event]);
+        return Success(@event);
     }
 
     // Throwing on unknown events stops a table loading with silently missing state.
@@ -104,6 +133,13 @@ public sealed class TableAggregate(Guid id)
 
     private void Apply(TableCreatedEvent @event) => Name = @event.Name;
 
-    private void Apply(PlayerAddedEvent @event)
-        => _players.Add(new Player(@event.PlayerId, @event.Name));
+    private void Apply(ShoeCreatedEvent createdEvent) => Shoe = createdEvent.shoe;
+
+    private void Apply(ShoeShuffledEvent shuffledEvent) => Shoe = shuffledEvent.shoe;
+
+    private void Apply(PlayerAddedEvent @event) => _players.Add(new Player(@event.PlayerId, @event.Name));
+
+    private static DomainError<List<IDomainEvent>> DomainError(string message) => new(message);
+
+    private static Success<List<IDomainEvent>> Success(params List<IDomainEvent> events) => new(events);
 }

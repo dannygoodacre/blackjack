@@ -33,11 +33,11 @@ public sealed class ValidationStateSurrogateConverter : IConverter<ValidationSta
 {
     public ValidationState ConvertFromSurrogate(in ValidationStateSurrogate surrogate)
     {
-        var state = new ValidationState();
+        ValidationState state = new ValidationState();
 
-        foreach (var (key, errors) in surrogate.Errors)
+        foreach ((string key, List<ValidationError> errors) in surrogate.Errors)
         {
-            foreach (var error in errors)
+            foreach (ValidationError error in errors)
             {
                 state.AddError(key, error);
             }
@@ -61,7 +61,7 @@ public sealed class ValidationStateCopier : IDeepCopier<ValidationState>
             return null;
         }
 
-        var copy = new ValidationState();
+        ValidationState copy = new ValidationState();
 
         copy.Merge(input);
 
