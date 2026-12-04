@@ -12,6 +12,8 @@ public sealed class TableGrain(IEventStateUnit stateUnit, IClientNotifier notifi
 
     private int _version;
 
+    private bool _faulted;
+
     public override async Task OnActivateAsync(CancellationToken cancellationToken)
     {
         Guid tableId = this.GetPrimaryKey();
@@ -28,7 +30,7 @@ public sealed class TableGrain(IEventStateUnit stateUnit, IClientNotifier notifi
             ? new NotFound<TableView>()
             : new Success<TableView>(_aggregate.ToView(this.GetPrimaryKey(), _version)));
 
-    public async Task<IResult> CreateTableAsync(string name)
+    public async Task<IResult> CreateTableAsync(string name, int numberOfDecks)
     {
         Guid tableId = this.GetPrimaryKey();
 
@@ -37,18 +39,24 @@ public sealed class TableGrain(IEventStateUnit stateUnit, IClientNotifier notifi
             return new Conflict($"A table with ID '{tableId}' already exists.");
         }
 
-        (TableAggregate aggregate, TableCreatedEvent createdEvent) = TableAggregate.Create(tableId, name);
+        IResult<(TableAggregate aggregate, List<IDomainEvent> events)> result
+            = TableAggregate.Create(tableId, name, numberOfDecks, Shuffle);
 
-        stateUnit.Start(tableId, createdEvent);
-
-        IResult saved = await SaveChangesAsync();
-
-        if (saved is not Success)
+        if (result is not Success<(TableAggregate aggregate, List<IDomainEvent> events)>(var createTableResult))
         {
-            return saved;
+            return result;
         }
 
-        _aggregate = aggregate;
+        stateUnit.Start(tableId, createTableResult.events);
+
+        IResult saveResult = await SaveChangesAsync();
+
+        if (saveResult is not Success)
+        {
+            return saveResult;
+        }
+
+        _aggregate = createTableResult.aggregate;
 
         _version = 1;
 
@@ -57,68 +65,38 @@ public sealed class TableGrain(IEventStateUnit stateUnit, IClientNotifier notifi
         return new Success();
     }
 
-    public async Task<IResult> CreateShoeAsync(int numberOfDecks)
+    public Task<IResult> ResetShoeAsync()
+        => ExecuteAsync(aggregate => aggregate.ResetShoe(Shuffle));
+
+    public Task<IResult> AddPlayerAsync(Guid playerId, string name)
+        => ExecuteAsync(aggregate => aggregate.AddPlayer(playerId, name));
+
+    private async Task<IResult> ExecuteAsync(Func<TableAggregate, IResult<List<IDomainEvent>>> command)
     {
+        if (_faulted)
+        {
+            return new Conflict("Table state is being reloaded. Retry");
+        }
+
         if (_aggregate is null)
         {
             return new NotFound();
         }
 
-        List<IDomainEvent> events = [];
-
-        var result = _aggregate.CreateShoe(numberOfDecks);
-
-        if (result is not Success<List<IDomainEvent>>(var shoeCreatedEvents))
+        try
         {
-            return result;
+            IResult<List<IDomainEvent>> result = command(_aggregate);
+
+            return result is Success<List<IDomainEvent>>(var events)
+                ? await SaveAndPublishAsync(events)
+                : result;
         }
-
-        events.AddRange(shoeCreatedEvents);
-
-        result = _aggregate.ShuffleShoe(Shuffle);
-
-        if (result is not Success<List<IDomainEvent>>(var shoeShuffledEvents))
+        catch
         {
-            return result;
+            Fault();
+
+            throw;
         }
-
-        events.AddRange(shoeShuffledEvents);
-
-        return await SaveAndPublishAsync(events);
-    }
-
-    public async Task<IResult> ShuffleShoeAsync()
-    {
-        if (_aggregate is null)
-        {
-            return new NotFound();
-        }
-
-        var result = _aggregate.ShuffleShoe(Shuffle);
-
-        if (result is not Success<List<IDomainEvent>>(var events))
-        {
-            return result;
-        }
-
-        return await SaveAndPublishAsync(events);
-    }
-
-    public async Task<IResult> AddPlayerAsync(Guid playerId, string name)
-    {
-        if (_aggregate is null)
-        {
-            return new NotFound();
-        }
-
-        IResult<List<IDomainEvent>> result = _aggregate.AddPlayer(playerId, name);
-
-        if (result is not Success<List<IDomainEvent>>(var events))
-        {
-            return result;
-        }
-
-        return await SaveAndPublishAsync(events);
     }
 
     private async Task<IResult> SaveAndPublishAsync(List<IDomainEvent> events)
@@ -154,16 +132,23 @@ public sealed class TableGrain(IEventStateUnit stateUnit, IClientNotifier notifi
         }
         catch (StreamConflictException)
         {
-            DeactivateOnIdle();
+            Fault();
 
             return new Conflict($"Table '{this.GetPrimaryKey()}' was changed by another request. Reload and retry.");
         }
         catch
         {
-            DeactivateOnIdle();
+            Fault();
 
             throw;
         }
+    }
+
+    private void Fault()
+    {
+        _faulted = true;
+
+        DeactivateOnIdle();
     }
 
     private static void Shuffle(List<Card> shoe) => RandomNumberGenerator.Shuffle(CollectionsMarshal.AsSpan(shoe));

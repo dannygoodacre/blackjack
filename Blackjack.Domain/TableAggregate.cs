@@ -1,97 +1,81 @@
+using System.Security.Cryptography;
 using DannyGoodacre.Results;
 
 namespace Blackjack.Domain;
 
-public sealed class TableAggregate(Guid id)
+public sealed partial class TableAggregate
 {
     private const int MaxPlayerCount = 7;
 
-    private Guid Id { get; } = id;
+    private Guid Id { get; set; }
+
+    private Shoe Shoe { get; set; } = null!;
 
     public string? Name { get; private set; }
 
     public IReadOnlyList<Player> Players => _players;
 
-    public List<Card> Shoe { get; private set; }= [];
-
     private readonly List<Player> _players = [];
 
-    public static (TableAggregate aggregate, TableCreatedEvent @event) Create(Guid id, string name)
+    // TODO: A hacky return.
+    public static IResult<(TableAggregate aggregate, List<IDomainEvent>)> Create(
+        Guid id,
+        string name,
+        int numberOfDecks,
+        Action<List<Card>> shuffle)
     {
-        TableCreatedEvent @event = new TableCreatedEvent(name);
+        var aggregate = new TableAggregate();
 
-        TableAggregate aggregate = new TableAggregate(id);
+        var tableCreatedEvent = new TableCreatedEvent(id, name);
 
-        aggregate.Apply(@event);
+        IResult<ShoeCreatedEvent> shoeCreatedResult = Shoe.Create(numberOfDecks);
 
-        return (aggregate, @event);
+        if (shoeCreatedResult is not Success<ShoeCreatedEvent>(var shoeCreatedEvent))
+        {
+            return shoeCreatedResult.MapFailure<(TableAggregate, List<IDomainEvent>)>();
+        }
+
+        IResult<ShoeShuffledEvent> shoeShuffledResult = aggregate.Shoe.Shuffle(shuffle);
+
+        if (shoeShuffledResult is not Success<ShoeShuffledEvent>(var shoeShuffledEvent))
+        {
+            return shoeCreatedResult.MapFailure<(TableAggregate, List<IDomainEvent>)>();
+        }
+
+        aggregate.Apply(tableCreatedEvent);
+        aggregate.Apply(shoeCreatedEvent);
+        aggregate.Apply(shoeShuffledEvent);
+
+        return new Success<(TableAggregate, List<IDomainEvent>)>((aggregate, [tableCreatedEvent, shoeCreatedEvent, shoeShuffledEvent]));
     }
 
     public static TableAggregate Rehydrate(Guid id, IEnumerable<IDomainEvent> events)
     {
-        TableAggregate aggregate = new TableAggregate(id);
+        TableAggregate aggregate = new TableAggregate();
 
-        foreach (IDomainEvent @event in events)
+        foreach (IDomainEvent e in events)
         {
-            aggregate.Apply(@event);
+            aggregate.Apply(e);
         }
 
         return aggregate;
     }
 
-    public IResult<List<IDomainEvent>> CreateShoe(int numberOfDecks)
+    public IResult<List<IDomainEvent>> ResetShoe(Action<List<Card>> shuffle)
     {
-        if (Shoe.Count > 0)
+        var shoeResetEvent = new ShoeResetEvent();
+
+        var shuffleResult = Shoe.Shuffle(shuffle);
+
+        if (shuffleResult is not Success<ShoeShuffledEvent>(var shoeShuffleEvent))
         {
-            return DomainError("Shoe already created");
+            return shuffleResult.MapFailure<List<IDomainEvent>>();
         }
 
-        if (numberOfDecks <= 0)
-        {
-            return DomainError($"Number of decks must be greater than zero.");
-        }
+        Apply(shoeResetEvent);
+        Apply(shoeShuffleEvent);
 
-        List<Card> deck =
-        [
-            .. from rank in Enum.GetValues<Rank>()
-            from suit in Enum.GetValues<Suit>()
-            select new Card
-            {
-                Rank = rank,
-                Suit = suit
-            }
-        ];
-
-        List<Card> shoe = [];
-
-        for (int i = 0; i < numberOfDecks; i++)
-        {
-            shoe.AddRange(deck);
-        }
-
-        var @event = new ShoeCreatedEvent(shoe);
-
-        Apply(@event);
-
-        return Success(@event);
-    }
-
-    public IResult<List<IDomainEvent>> ShuffleShoe(Action<List<Card>> shuffle)
-    {
-        if (Shoe.Count == 0)
-        {
-            return DomainError("Shoe not created");
-        }
-
-        var shoe = Shoe.ToList();
-
-        shuffle(shoe);
-
-        var @event = new ShoeShuffledEvent(shoe);
-
-        Apply(@event);
-
-        return Success(@event);
+        return new Success<List<IDomainEvent>>([shoeResetEvent, shoeShuffleEvent]);
     }
 
     public IResult<List<IDomainEvent>> AddPlayer(Guid playerId, string name)
@@ -119,25 +103,6 @@ public sealed class TableAggregate(Guid id)
 
         return Success(@event);
     }
-
-    // Throwing on unknown events stops a table loading with silently missing state.
-    private void Apply(IDomainEvent @event)
-    {
-        switch (@event)
-        {
-            case TableCreatedEvent e: Apply(e); break;
-            case PlayerAddedEvent e: Apply(e); break;
-            default: throw new InvalidOperationException($"Table '{Id}' cannot apply event '{@event.GetType().Name}'.");
-        }
-    }
-
-    private void Apply(TableCreatedEvent @event) => Name = @event.Name;
-
-    private void Apply(ShoeCreatedEvent createdEvent) => Shoe = createdEvent.shoe;
-
-    private void Apply(ShoeShuffledEvent shuffledEvent) => Shoe = shuffledEvent.shoe;
-
-    private void Apply(PlayerAddedEvent @event) => _players.Add(new Player(@event.PlayerId, @event.Name));
 
     private static DomainError<List<IDomainEvent>> DomainError(string message) => new(message);
 

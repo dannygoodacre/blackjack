@@ -29,7 +29,7 @@ public sealed class TablesController(IGrainFactory factory, ClientNotifier notif
 
         ITableGrain grain = factory.GetGrain<ITableGrain>(tableId);
 
-        IResult result = await grain.CreateTableAsync(request.Name);
+        IResult result = await grain.CreateTableAsync(request.Name, request.NumberOfDecks);
 
         return result is Success
             ? Ok(new { tableId })
