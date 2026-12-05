@@ -1,3 +1,4 @@
+using System.Collections;
 using DannyGoodacre.Results;
 
 namespace Blackjack.Domain;
@@ -8,11 +9,11 @@ public sealed class Shoe
 
     public int CardCount => _cards.Count;
 
-    private List<Card> _cards;
+    private Stack<Card> _cards;
 
     private Shoe(List<Card> cards, int numberOfDecks)
     {
-        _cards = cards;
+        _cards = new Stack<Card>(cards);
 
         NumberOfDecks = numberOfDecks;
     }
@@ -28,18 +29,25 @@ public sealed class Shoe
 
         shuffle(cards);
 
-        return IsSameCards(_cards, cards)
+        return IsSameCards([.. _cards], cards)
             ? new Success<ShoeShuffledEvent>(new ShoeShuffledEvent(cards))
             : new DomainError<ShoeShuffledEvent>("A shuffle must only reorder the cards");
     }
 
     public ShoeResetEvent Reset() => new();
 
+    public IResult<CardDrawnEvent> DrawCard()
+        => _cards.Count == 0
+            ? new DomainError<CardDrawnEvent>("Shoe is empty")
+            : new Success<CardDrawnEvent>(new CardDrawnEvent(_cards.Peek()));
+
     public static Shoe CreateFromEvent(ShoeCreatedEvent e) => new(BuildCards(e.NumberOfDecks), e.NumberOfDecks);
 
-    public void Apply(ShoeShuffledEvent e) => _cards = e.Cards;
+    public void Apply(ShoeShuffledEvent e) => _cards = new Stack<Card>(e.Cards);
 
-    public void Apply(ShoeResetEvent _) => _cards = BuildCards(NumberOfDecks);
+    public void Apply(ShoeResetEvent _) => _cards = new Stack<Card>(BuildCards(NumberOfDecks));
+
+    public Card Apply(CardDrawnEvent _) => _cards.Pop();
 
     private static List<Card> BuildCards(int numberOfDecks)
     {

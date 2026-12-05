@@ -69,6 +69,16 @@ public sealed class TablesController(IGrainFactory factory, ClientNotifier notif
         return result.ToHttpResponse();
     }
 
+    [HttpPost("{tableId:guid}/start-round")]
+    public async Task<IActionResult> StartRoundAsync(Guid tableId, CancellationToken cancellationToken = default)
+    {
+        ITableGrain grain = factory.GetGrain<ITableGrain>(tableId);
+
+        IResult result = await grain.StartRoundAsync();
+
+        return result.ToHttpResponse();
+    }
+
     [HttpGet("{tableId:guid}")]
     public async Task<IActionResult> GetTableAsync(Guid tableId, CancellationToken cancellationToken = default)
     {

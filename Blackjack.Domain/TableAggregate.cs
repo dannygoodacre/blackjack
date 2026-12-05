@@ -6,15 +6,21 @@ public sealed partial class TableAggregate
 {
     private const int MaxPlayerCount = 7;
 
+    public bool IsInRound { get; private set; } = false;
+
     private Guid Id { get; set; }
 
     private Shoe Shoe { get; set; } = null!;
 
     public string? Name { get; private set; }
 
-    public IReadOnlyList<Player> Players => _players;
+    private Player _dealer = new(Guid.NewGuid(), "Dealer", Guid.NewGuid());
 
-    private readonly List<Player> _players = [];
+    private Round? _round;
+
+    public IReadOnlyList<Player> Players => [.. _players.Values];
+
+    private readonly Dictionary<Guid, Player> _players = [];
 
     public static TableAggregate Rehydrate(Guid id, IEnumerable<IDomainEvent> events)
     {
@@ -65,7 +71,7 @@ public sealed partial class TableAggregate
 
     public IResult<List<IDomainEvent>> ResetShoe(Action<List<Card>> shuffle)
     {
-        var shoeResetEvent = new ShoeResetEvent();
+        var shoeResetEvent = Shoe.Reset();
 
         var shuffleResult = Shoe.Shuffle(shuffle);
 
@@ -87,7 +93,7 @@ public sealed partial class TableAggregate
             return DomainError($"Table '{Id}' is full");
         }
 
-        if (_players.Any(x => x.Id == playerId))
+        if (_players.ContainsKey(playerId))
         {
             return DomainError($"Player '{playerId}' is already at table '{Id}'");
         }
@@ -99,25 +105,80 @@ public sealed partial class TableAggregate
             return result.MapFailure<List<IDomainEvent>>();
         }
 
-        var @event = new PlayerAddedEvent(playerId, playerName, _players.Count + 1);
+        var @event = new PlayerJoinedEvent(playerId, playerName, Guid.NewGuid());
 
         Apply(@event);
 
         return Success(@event);
     }
 
+    private IResult<List<IDomainEvent>> DealCards()
+    {
+        var events = new List<IDomainEvent>();
+
+        foreach (var (_, player) in _players)
+        {
+            foreach (var hand in player.Hands)
+            {
+                var cardDrawnResult = Shoe.DrawCard();
+
+                if (cardDrawnResult is not Success<CardDrawnEvent>(var cardDrawnEvent))
+                {
+                    return cardDrawnResult.MapFailure<List<IDomainEvent>>();
+                }
+
+                events.Add(cardDrawnEvent);
+
+                Apply(cardDrawnEvent);
+
+                var cardDealtEvent = hand.AddCard(cardDrawnEvent.Card);
+
+                events.Add(cardDealtEvent);
+
+                Apply(cardDealtEvent);
+            }
+        }
+
+        return Success(events);
+    }
+
     public IResult<List<IDomainEvent>> StartRound()
     {
+        if (_round is not null)
+        {
+            return DomainError($"Table '{Id}' is in a round already");
+        }
+
         if (_players.Count == 0)
         {
             return DomainError($"Table '{Id}' is empty");
         }
 
-        var roundStartedEvent = new RoundStartedEvent();
+        var events = new List<IDomainEvent>();
 
-        Apply(roundStartedEvent);
+        List<Hand> hands = [.. _players.Values.Select(player => new Hand(Guid.NewGuid(), player.Id))];
 
+        var roundStartedResult = Round.Create(hands);
 
+        if (roundStartedResult is not Success<RoundStartedEvent>(var roundStartedEvent))
+        {
+            return roundStartedResult.MapFailure<List<IDomainEvent>>();
+        }
+
+        events.Add(roundStartedEvent);
+
+        _round = Round.FromEvent(roundStartedEvent);
+
+        var cardsDealtResult = DealCards();
+
+        if (cardsDealtResult is not Success<List<IDomainEvent>>(var cardsDealtEvents))
+        {
+            return cardsDealtResult;
+        }
+
+        events.AddRange(cardsDealtEvents);
+
+        return Success(events);
     }
 
     private static DomainError<List<IDomainEvent>> DomainError(string message) => new(message);

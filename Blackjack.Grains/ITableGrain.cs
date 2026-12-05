@@ -16,4 +16,7 @@ public interface ITableGrain : IGrainWithGuidKey
 
     [Alias("AddPlayerAsync")]
     Task<IResult> AddPlayerAsync(Guid playerId, string name);
+
+    [Alias("StartRoundAsync")]
+    Task<IResult> StartRoundAsync();
 }

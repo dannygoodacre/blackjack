@@ -1,3 +1,5 @@
+using Blackjack.Domain;
+
 namespace Blackjack.Grains;
 
 /// <summary>
@@ -16,4 +18,9 @@ public sealed record TableView(
 [Alias("Blackjack.Grains.PlayerView")]
 public sealed record PlayerView(
     [property: Id(0)] Guid PlayerId,
-    [property: Id(1)] string Name);
+    [property: Id(1)] string Name,
+    [property: Id(2)] List<HandView> Hands);
+
+public sealed record HandView(
+    [property: Id(0)] Guid HandId,
+    [property: Id(1)] List<string> Cards);
