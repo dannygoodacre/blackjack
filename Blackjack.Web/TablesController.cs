@@ -36,6 +36,16 @@ public sealed class TablesController(IGrainFactory factory, ClientNotifier notif
             : result.ToHttpResponse();
     }
 
+    [HttpPost("{tableId:guid}/shuffle-shoe")]
+    public async Task<IActionResult> ResetShoeAsync(Guid tableId, CancellationToken cancellationToken = default)
+    {
+        ITableGrain grain = factory.GetGrain<ITableGrain>(tableId);
+
+        IResult result = await grain.ResetShoeAsync();
+
+        return result.ToHttpResponse();
+    }
+
     [HttpPost("{tableId:guid}/players")]
     public async Task<IActionResult> AddPlayerAsync(Guid tableId, AddPlayerRequest request, CancellationToken cancellationToken = default)
     {

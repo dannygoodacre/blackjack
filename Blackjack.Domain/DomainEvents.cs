@@ -10,4 +10,6 @@ public sealed record ShoeResetEvent : IDomainEvent;
 
 public sealed record ShoeShuffledEvent(List<Card> Cards) : IDomainEvent;
 
-public sealed record PlayerAddedEvent(Guid PlayerId, string Name) : IDomainEvent;
+public sealed record PlayerAddedEvent(Guid PlayerId, string Name, int Position) : IDomainEvent;
+
+public sealed record RoundStartedEvent : IDomainEvent;

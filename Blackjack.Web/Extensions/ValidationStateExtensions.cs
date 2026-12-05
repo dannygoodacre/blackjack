@@ -28,13 +28,13 @@ internal static class ValidationStateExtensions
 
         public bool IsNonEmptyGuid(Guid value, string name)
             => state.AddErrorIf(
-                value != Guid.Empty,
+                value == Guid.Empty,
                 name,
                 new ValidationError("Must not be empty.", "Required"));
 
         public bool IsNotNullEmptyOrWhitespace(string? value, string name)
             => state.AddErrorIf(
-                !string.IsNullOrWhiteSpace(value),
+                string.IsNullOrWhiteSpace(value),
                 name,
                 new ValidationError("Must not be null, empty, or whitespace.", "Required"));
     }

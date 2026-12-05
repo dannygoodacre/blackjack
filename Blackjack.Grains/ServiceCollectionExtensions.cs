@@ -1,5 +1,4 @@
 using Blackjack.Grains.Filters;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
 namespace Blackjack.Grains;

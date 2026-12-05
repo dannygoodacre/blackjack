@@ -13,6 +13,9 @@ public static class ServiceCollectionExtensions
             services.AddMarten(options =>
             {
                 options.Connection(connectionString);
+
+                options.UseSystemTextJsonForSerialization(
+                    configure: x => x.Converters.Add(new CardJsonConverter()));
             });
 
             services.AddScoped<IEventStateUnit, EventStateUnit>();

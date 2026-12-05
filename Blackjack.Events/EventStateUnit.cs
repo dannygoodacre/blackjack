@@ -28,7 +28,7 @@ public class EventStateUnit(IDocumentSession session) : IEventStateUnit
     {
         IReadOnlyList<IEvent> events = await session.Events.FetchStreamAsync(streamId, token: cancellationToken);
 
-        return events.Select(x => (IDomainEvent)x.Data).ToList();
+        return [.. events.Select(x => (IDomainEvent)x.Data)];
     }
 
     public void Append(Guid streamId, IDomainEvent @event)

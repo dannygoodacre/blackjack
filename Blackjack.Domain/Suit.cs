@@ -2,11 +2,11 @@ namespace Blackjack.Domain;
 
 public enum Suit
 {
-    Club,
+    Spades = 1,
 
-    Diamond,
+    Hearts = 2,
 
-    Heart,
+    Diamonds = 3,
 
-    Spade
+    Clubs = 4
 }

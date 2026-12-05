@@ -58,7 +58,7 @@ public sealed class TableGrain(IEventStateUnit stateUnit, IClientNotifier notifi
 
         _aggregate = createTableResult.aggregate;
 
-        _version = 1;
+        _version = 3;
 
         _ = notifier.PublishTableAsync(_aggregate.ToView(tableId, _version));
 
